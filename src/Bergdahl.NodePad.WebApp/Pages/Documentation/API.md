@@ -125,13 +125,14 @@ The frontend uses server-side endpoints for tags and filtered/sorted structure t
   - Two content types are supported at the same route:
     - text/plain (legacy): body is raw markdown; optional query "tags=a,b". Tags are normalized server-side before storing.
     - application/json (structured): body { content: string, tags?: string[] }. Tags are normalized server-side before storing.
-  - Tags are left unchanged when none are given. The note and its folders are created if they do not exist.
+  - Tags are left unchanged when none are given. The note and its folders are created if they do not exist; the names of a new note and folders are cleaned as for create.
   - Returns the saved content as text/plain. Every save starts a zip backup of the Pages folder in the background.
 
 - POST /api/pages/create?path=...&type=file|directory
   - Creates a note (type=file) or a folder (type=directory).
+  - Characters that are not allowed in file names (< > : " / \ | ? * and control characters) become "-", and trailing periods and spaces are dropped.
   - A new note starts with a "# " heading taken from the file name, and gets an empty .meta file.
-  - Returns 400 if it already exists.
+  - Returns JSON: { path: string }, the path that was created. Returns 400 if it already exists.
 
 - DELETE /api/pages/delete?path=...&recursive=true|false
   - Deletes a note (with its .meta file) or a folder.
@@ -180,7 +181,7 @@ The frontend uses server-side endpoints for tags and filtered/sorted structure t
     - Move to root: POST /api/pages/move?source=archive/intro.md&destination=
 
 - POST /api/pages/rename?path=...&newName=...
-  - Renames a note or a folder in place. For notes, .md is added to newName if missing, and the .meta file is renamed too.
+  - Renames a note or a folder in place. For notes, .md is added to newName if missing, and the .meta file is renamed too. newName is cleaned as for create.
   - Returns JSON: { oldPath: string, path: string, type: "file"|"directory" }. Returns 400 if the new name is taken.
 
 ## ToDo lists

@@ -76,7 +76,7 @@ public class NotesTools
     }
 
     [McpServerTool(Name = "create_note", Title = "Create note", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a new note. Missing folders are created. Fails if a note already exists at the path; use update_note to change an existing note.")]
+    [Description("Creates a new note. Missing folders are created. Characters not allowed in file names (< > : \" / \\ | ? *) become '-'; the result has the path used. Fails if a note already exists at the path; use update_note to change an existing note.")]
     public static NoteSummary CreateNote(
         NotesService notes,
         [Description("Path of the new note, ending in .md, e.g. 'Folder/new-note.md'.")] string path,
@@ -87,8 +87,8 @@ public class NotesTools
         {
             if (notes.NoteExists(path))
                 throw NotesException.Conflict($"A note already exists at '{Normalize(path)}'. Use update_note to change it.");
-            notes.Save(path, content, tags ?? Array.Empty<string>());
-            return new NoteSummary(Normalize(path), notes.GetInfo(path).Title);
+            var created = notes.Save(path, content, tags ?? Array.Empty<string>());
+            return new NoteSummary(created, notes.GetInfo(created).Title);
         });
     }
 
@@ -131,8 +131,8 @@ public class NotesTools
     {
         return Run(() =>
         {
-            notes.CreateDirectory(path);
-            return $"Folder '{Normalize(path)}' created.";
+            var created = notes.CreateDirectory(path);
+            return $"Folder '{created}' created.";
         });
     }
 
@@ -147,7 +147,7 @@ public class NotesTools
     }
 
     [McpServerTool(Name = "rename", Title = "Rename note or folder", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Renames a note (with its tags) or a folder in place. For notes, .md is added if missing.")]
+    [Description("Renames a note (with its tags) or a folder in place. For notes, .md is added if missing. Characters not allowed in file names become '-'; the result has the new path.")]
     public static MoveResult Rename(
         NotesService notes,
         [Description("Path of the note or folder to rename.")] string path,

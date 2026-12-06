@@ -66,11 +66,46 @@ namespace Bergdahl.NodePad.WebApp.Tests
             try
             {
                 var relDir = "newFolder";
-                var create = Assert.IsType<OkResult>(controller.CreateEntity(relDir, "directory"));
+                var create = Assert.IsType<OkObjectResult>(controller.CreateEntity(relDir, "directory"));
                 Assert.True(Directory.Exists(Path.Combine(root, relDir)));
 
                 var del = Assert.IsType<OkResult>(controller.DeleteEntity(relDir, recursive: true));
                 Assert.False(Directory.Exists(Path.Combine(root, relDir)));
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+
+        [Fact]
+        public void Rename_Cleans_Characters_Not_Allowed_In_File_Names()
+        {
+            var (controller, root, _) = CreateControllerWithTempRoot();
+            try
+            {
+                controller.CreateEntity("Certs", "directory");
+                controller.CreateEntity("Certs/AD Certificates.md", "file");
+
+                var file = Assert.IsType<MoveResult>(Assert.IsType<OkObjectResult>(controller.Rename("Certs/AD Certificates.md", "AD: Certificates?")).Value);
+                Assert.Equal("Certs/AD- Certificates-.md", file.Path);
+                Assert.True(File.Exists(Path.Combine(root, "Certs", "AD- Certificates-.md")));
+
+                var folder = Assert.IsType<MoveResult>(Assert.IsType<OkObjectResult>(controller.Rename("Certs", "Internal <IT>.")).Value);
+                Assert.Equal("Internal -IT-", folder.Path);
+                Assert.True(Directory.Exists(Path.Combine(root, "Internal -IT-")));
+
+                Assert.IsType<BadRequestObjectResult>(controller.Rename("Internal -IT-", "::"));
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+
+        [Fact]
+        public void Create_Cleans_Characters_Not_Allowed_In_File_Names()
+        {
+            var (controller, root, _) = CreateControllerWithTempRoot();
+            try
+            {
+                var result = Assert.IsType<OkObjectResult>(controller.CreateEntity("a|b/Note: one.md", "file"));
+                Assert.Equal("a-b/Note- one.md", result.Value!.GetType().GetProperty("path")!.GetValue(result.Value));
+                Assert.True(File.Exists(Path.Combine(root, "a-b", "Note- one.md")));
             }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         }
@@ -82,8 +117,8 @@ namespace Bergdahl.NodePad.WebApp.Tests
             try
             {
                 // Create initial folder and file
-                Assert.IsType<OkResult>(controller.CreateEntity("docs", "directory"));
-                Assert.IsType<OkResult>(controller.CreateEntity("docs/readme.md", "file"));
+                Assert.IsType<OkObjectResult>(controller.CreateEntity("docs", "directory"));
+                Assert.IsType<OkObjectResult>(controller.CreateEntity("docs/readme.md", "file"));
                 Assert.True(File.Exists(Path.Combine(root, "docs", "readme.md")));
 
                 // Rename
@@ -93,7 +128,7 @@ namespace Bergdahl.NodePad.WebApp.Tests
                 Assert.False(File.Exists(Path.Combine(root, "docs", "readme.md")));
 
                 // Move to another folder
-                Assert.IsType<OkResult>(controller.CreateEntity("archive", "directory"));
+                Assert.IsType<OkObjectResult>(controller.CreateEntity("archive", "directory"));
                 var move = controller.Move("docs/intro.md", "archive");
                 Assert.IsType<OkObjectResult>(move);
                 Assert.True(File.Exists(Path.Combine(root, "archive", "intro.md")));

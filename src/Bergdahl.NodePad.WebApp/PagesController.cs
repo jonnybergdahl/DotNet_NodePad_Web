@@ -89,11 +89,8 @@ public class PagesController: NotesApiController
 
         return Execute($"creating {type}", path, () =>
         {
-            if (type == "file")
-                _notes.CreateFile(path);
-            else
-                _notes.CreateDirectory(path);
-            return Ok();
+            var created = type == "file" ? _notes.CreateFile(path) : _notes.CreateDirectory(path);
+            return Ok(new { path = created });
         });
     }
 

@@ -491,13 +491,19 @@ public class NotesService
 
     /// <summary>
     /// Writes a note, creating it and its folders if needed. Tags replace the existing tags when
-    /// given (normalized and de-duplicated); null leaves the tags untouched.
+    /// given (normalized and de-duplicated); null leaves the tags untouched. A new note's path is
+    /// cleaned first (see <see cref="CleanPath"/>); returns the relative path that was written.
     /// </summary>
-    public void Save(string path, string content, IEnumerable<string>? tags)
+    public string Save(string path, string content, IEnumerable<string>? tags)
     {
         var filePath = RequireFilePath(path);
         if (content == null)
             throw NotesException.BadRequest("Content cannot be null");
+        if (!File.Exists(filePath))
+        {
+            path = CleanPath(path);
+            filePath = RequireFilePath(path);
+        }
 
         // Write tags to separate .meta file when provided (normalize and de-duplicate)
         if (tags != null)
@@ -522,13 +528,17 @@ public class NotesService
         _logger.LogInformation("File saved: {Path}", path);
         // Start background backup without blocking the caller
         StartBackgroundBackup();
+        return RelPath(filePath).Replace('\\', '/');
     }
 
     /// <summary>
-    /// Creates a new note with a title heading derived from the file name and no tags.
+    /// Creates a new note with a title heading derived from the file name and no tags. The path is
+    /// cleaned first (see <see cref="CleanPath"/>); returns the relative path of the new note.
     /// </summary>
-    public void CreateFile(string path)
+    public string CreateFile(string path)
     {
+        RequireFilePath(path);
+        path = CleanPath(path);
         var filePath = RequireFilePath(path);
 
         // Säkerställ att katalogen finns
@@ -552,19 +562,27 @@ public class NotesService
         // Create empty meta file for tags
         WriteTagsToMeta(filePath, Array.Empty<string>());
         _logger.LogInformation("File created: {Path}", path);
+        return RelPath(filePath).Replace('\\', '/');
     }
 
-    public void CreateDirectory(string path)
+    /// <summary>
+    /// Creates a folder and any missing parents. The path is cleaned first (see
+    /// <see cref="CleanPath"/>); returns the relative path of the new folder.
+    /// </summary>
+    public string CreateDirectory(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
             throw NotesException.BadRequest("Path cannot be empty");
 
+        _ = GetSafeDirectoryPath(path) ?? throw NotesException.BadRequest("Invalid path");
+        path = CleanPath(path);
         var fullPath = GetSafeDirectoryPath(path) ?? throw NotesException.BadRequest("Invalid path");
         if (Directory.Exists(fullPath))
             throw NotesException.BadRequest("Directory already exists");
 
         Directory.CreateDirectory(fullPath);
         _logger.LogInformation("Directory created: {Path}", path);
+        return RelPath(fullPath).Replace('\\', '/');
     }
 
     /// <summary>
@@ -687,7 +705,7 @@ public class NotesService
         if (oldFileFull != null && File.Exists(oldFileFull))
         {
             // Ensure new name is a simple filename
-            newName = LastSegment(newName);
+            newName = CleanName(LastSegment(newName));
             if (!newName.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) newName += ".md";
             var dir = Path.GetDirectoryName(oldFileFull) ?? rootFull;
             var newFull = Path.GetFullPath(Path.Combine(dir, newName));
@@ -706,8 +724,7 @@ public class NotesService
         var oldDirFull = GetSafeDirectoryPath(path) ?? throw NotesException.BadRequest("Invalid path");
         if (!Directory.Exists(oldDirFull)) throw NotesException.NotFound();
         // New name sanitize - collapse to last segment; reject empty
-        newName = LastSegment(newName);
-        if (string.IsNullOrWhiteSpace(newName)) throw NotesException.BadRequest("Invalid new name");
+        newName = CleanName(LastSegment(newName));
         var parent = Path.GetDirectoryName(oldDirFull) ?? rootFull;
         var newDirFull = Path.GetFullPath(Path.Combine(parent, newName));
         if (!newDirFull.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase)) throw NotesException.BadRequest("Invalid new name");
@@ -1144,10 +1161,39 @@ public class NotesService
     // Names and titles
     // ---------------------------------------------------------------------
 
+    /// <summary>
+    /// Characters a note or folder name can't contain. This is the Windows set, used on every
+    /// platform so notes stay usable when the folder is moved or shared between systems.
+    /// </summary>
+    private const string InvalidNameChars = "<>:\"/\\|?*";
+
+    private static bool IsInvalidNameChar(char ch) => ch < ' ' || InvalidNameChars.Contains(ch);
+
+    /// <summary>
+    /// Makes a note or folder name safe for the file system: characters that aren't allowed
+    /// become "-" (runs collapsed), and trailing periods and spaces are dropped. Throws when
+    /// nothing is left.
+    /// </summary>
+    private static string CleanName(string name)
+    {
+        var cleaned = new string(name.Select(ch => IsInvalidNameChar(ch) ? '-' : ch).ToArray());
+        cleaned = Regex.Replace(cleaned, "-{2,}", "-").Trim().TrimEnd('.', ' ');
+        if (cleaned.Trim('-', ' ').Length == 0) throw NotesException.BadRequest("Invalid name");
+        return cleaned;
+    }
+
+    /// <summary>
+    /// Cleans every folder and file name in a relative path with <see cref="CleanName"/>.
+    /// </summary>
+    private static string CleanPath(string path)
+    {
+        var segments = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join('/', segments.Select(CleanName));
+    }
+
     private static string SanitizeNameForFs(string name)
     {
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = name.Select(ch => invalid.Contains(ch) ? '-' : ch).ToArray();
+        var chars = name.Select(ch => IsInvalidNameChar(ch) ? '-' : ch).ToArray();
         var cleaned = new string(chars);
         // Collapse whitespace to single hyphen
         cleaned = Regex.Replace(cleaned, "\\s+", "-");

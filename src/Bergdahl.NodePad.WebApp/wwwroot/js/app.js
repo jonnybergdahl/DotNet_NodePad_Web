@@ -790,7 +790,7 @@ if (btnRename) btnRename.addEventListener('click', async function() {
         newName = newName.split(/[\\/]+/).filter(Boolean).pop() || '';
         if (!newName) return;
         const resp = await fetch(`/api/pages/rename?path=${encodeURIComponent(oldPath)}&newName=${encodeURIComponent(newName)}`, { method: 'POST' });
-        if (!resp.ok) { throw new Error(`HTTP ${resp.status}`); }
+        if (!resp.ok) { throw new Error((await resp.text().catch(() => '')) || `HTTP ${resp.status}`); }
         const data = await resp.json().catch(() => ({}));
         const newPath = (data && data.path) ? data.path : (renamingFolder ? oldPath : oldPath.replace(/[^/]+$/, (m) => newName.endsWith('.md') ? newName : (newName + '.md')));
         if (renamingFolder) {
@@ -1384,10 +1384,13 @@ function createEntity(createPath, type) {
         },
         body: JSON.stringify({ name: createPath.split('/').pop(), type: type })
     })
-        .then(response => {
+        .then(async response => {
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error((await response.text().catch(() => '')) || `HTTP error! status: ${response.status}`);
             }
+            // The server cleans characters that aren't allowed in file names, so use the path it returns
+            const data = await response.json().catch(() => ({}));
+            if (data && data.path) createPath = data.path;
             // Ensure the parent folder chain is expanded so the new item is visible
             expandAncestorsForPath(createPath, type !== 'file');
 
