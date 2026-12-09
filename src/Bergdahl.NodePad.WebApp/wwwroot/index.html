@@ -136,16 +136,15 @@
                 </div>
             </div>
             <div id="tags-bar" class="tags-bar" aria-label="Tags">
-                <div id="tags-view" class="tags-view" title="Page tags"></div>
-                <div id="tags-edit" class="tags-edit">
-                    <label class="field">
-                        <span>Tags (comma separated)</span>
-                        <span class="tags-combo">
-                            <input id="tags-input" type="text" autocomplete="off" spellcheck="false"
-                                   role="combobox" aria-expanded="false" aria-controls="tag-suggestions" aria-autocomplete="list">
-                            <ul class="search-results tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Existing tags" hidden></ul>
-                        </span>
-                    </label>
+                <div id="tags-view" class="tags-view"></div>
+                <!-- Tags input from the template: see js/tags.js. The hidden input holds the tags as a comma-separated list. -->
+                <div id="tags-edit" class="field tags-edit">
+                    <label for="tags-input">Tags</label>
+                    <div class="tags" data-tags data-tags-max="20">
+                        <input id="tags-input" class="tags-input" type="text" autocomplete="off" spellcheck="false" aria-describedby="tags-hint">
+                        <input id="tags-value" type="hidden" name="tags" value="">
+                    </div>
+                    <small class="field-hint" id="tags-hint">Press Enter, comma or space after each tag. Up to 20.</small>
                 </div>
             </div>
             <div id="editor" class="note-card"></div>
@@ -374,6 +373,7 @@
 <div id="toast-container" aria-live="polite"></div>
 
 <script src="js/shell.js"></script>
+<script src="js/tags.js"></script>
 <script src="js/todo.js"></script>
 <script src="js/links.js"></script>
 <script src="js/settings.js"></script>

@@ -448,72 +448,32 @@
 }
 
 .tags-view {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    min-height: 26px;
 }
 
 .tags-edit {
     max-width: 520px;
 }
 
-/* Existing tags suggested while typing, in the search results' dropdown */
-.tags-combo {
-    position: relative;
-    display: block;
-}
-
-.tag-suggestions {
-    max-height: min(40vh, 280px);
-    font-size: 0.9rem;
-}
-
-.tag-suggestions .search-result {
-    padding-top: var(--space-1);
-    padding-bottom: var(--space-1);
-}
-
-.tag-suggestions .search-result .icon {
-    font-size: 18px;
-}
-
-.tag-suggestion-name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tag-suggestions .search-result .tag-suggestion-count {
-    margin-left: auto;
-}
-
-.tag-chip {
-    display: inline-flex;
-    align-items: center;
-    height: 26px;
-    padding: 0 10px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-    font-weight: 500;
-}
-
-.tag-chip.selectable {
+/* The note's tags in view mode: the template's .tag-row, with each tag a button that toggles it in the tag filter */
+.tags-view .tag {
+    font-family: inherit;
     cursor: pointer;
 }
 
-.tag-chip.selectable:not(.selected):hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
+.tags-view .tag:hover {
+    border-color: var(--color-text-muted);
 }
 
-.tag-chip.selected {
+.tags-view .tag[aria-pressed="true"] {
     background: var(--color-accent-soft);
     border-color: transparent;
     color: var(--color-accent);
+}
+
+.tags-none {
+    margin: 0;
+    font-size: 0.85rem;
 }
 
 /* The note: viewer (#editor) or editor (#editor-edit) */

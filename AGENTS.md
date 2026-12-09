@@ -14,6 +14,7 @@ NodePad is a Markdown notes web app: an ASP.NET Core (.NET 8) backend in `src/Be
 | `js/theme.js` | Theme switching. Copied unchanged from the template. Loaded in `<head>` without `defer` to avoid a flash of the wrong theme. |
 | `js/shell.js` | Page switching (`showAppPage`, `activePage`), the mobile menu drawer, dropdown menus, the signed-in user's name, logout, app name and year. Adapted from the template's `app.js`. |
 | `js/search.js` | The top-bar search, from the template, calling `/api/pages/search`. |
+| `js/tags.js` | The tags input (chips and suggestions), copied from the template. Its only change: suggestions come from `/api/pages/tags`. Used for a note's tags in edit mode. |
 | `js/todo.js` | The To do page and the To do lists card on the Settings page, with live updates from `/api/todos/events`. |
 | `js/links.js` | The editor's Insert link dialog (URL or a note picked from the tree). |
 | `js/settings.js` | The Settings page (General, Home Assistant, MCP server) and the Change password form on the Account page. |
@@ -21,7 +22,7 @@ NodePad is a Markdown notes web app: an ASP.NET Core (.NET 8) backend in `src/Be
 | `assets/app-icon.svg` | NodePad's icon, shown with the app name in the top bar and on the login card. |
 | `assets/favicon.svg` | Favicon, the blue "e" from the Bergdahl logo. `favicon.ico` is the fallback. |
 
-All scripts are classic scripts sharing one global scope, loaded at the end of `<body>` in the order `shell.js`, `todo.js`, `links.js`, `settings.js`, `app.js`, `search.js`. Don't use ES modules. A script may call functions from a later one only from event handlers, after all scripts have loaded. Top-level names must be unique across the files.
+All scripts are classic scripts sharing one global scope, loaded at the end of `<body>` in the order `shell.js`, `tags.js`, `todo.js`, `links.js`, `settings.js`, `app.js`, `search.js`. Don't use ES modules. A script may call functions from a later one only from event handlers, after all scripts have loaded. Top-level names must be unique across the files.
 
 Files that `login.html` uses must be listed in `publicFiles` in `Program.cs` (and in `Login_Page_Assets_Are_Public` in `AuthTests.cs`). Everything else requires a signed-in user.
 
@@ -81,6 +82,7 @@ Copy the markup on the Settings and Account pages:
 
 - **Text, URL, password, select, textarea**: `<label class="field"><span>Label</span><input …></label>`. Add `<small class="field-hint">…</small>` after the control for help text.
 - **Select**: wrap the `<select>` in `<span class="select">` to get the Material Symbols chevron.
+- **Tags**: the template's tags input, as in the note's Tags field: a `<div class="field">` with a `<label for>`, then `<div class="tags" data-tags>` holding a `.tags-input` text field and a hidden input with the tags, comma separated. Set the tags by setting the hidden input's value and dispatching `change` on it; read them from its value. Show tags read-only with `<ul class="tag-row">` and `.tag` (the note's tags in view mode are `.tag` buttons that toggle the tag filter).
 - **Checkbox**: `<label class="check"><input type="checkbox"><span>Label<small class="field-hint">…</small></span></label>`.
 - **Layout**: `.form-grid` puts fields in responsive columns, `.form-stack` stacks them. `.inline-form` (NodePad) puts a field and its button on one line. Group related settings in cards with a `.card-header`.
 - **Actions**: a `.form-actions` row with at most one primary `.button`, `.button.secondary` for the rest, and a `.form-status` element with `role="status"` for messages like "Settings saved."

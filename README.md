@@ -117,8 +117,9 @@ The API key only grants access to /mcp, not to the rest of the app. Only a hash 
   - Code blocks marked `mermaid` are drawn as [Mermaid](https://mermaid.js.org) diagrams (flowcharts, sequence diagrams and more), in the viewer and in the editor's preview. If a diagram has an error, the code is shown with the error message above it.
 
 - Tags and filtering
-  - Add tags while editing using the tag field (comma separated). Tags are stored in lowercase.
-  - While you type a tag, NodePad suggests the tags other notes already use, matching what you type. Pick one with the arrow keys and Enter or Tab, or with the mouse.
+  - Add tags while editing, in the Tags field: type a tag and press Enter, comma or space. Each tag shows as a chip with a button to remove it, and Backspace in the empty field removes the last one. A note can have up to 20 tags.
+  - Tags are lower case letters, digits and hyphens (for example `home-assistant`), at most 50 characters.
+  - While you type, NodePad suggests the tags other notes already use, matching what you type. Pick one with the arrow keys and Enter, or with the mouse. The arrow keys in the empty field list the most used tags.
   - In view mode, tags show as chips — click them to filter the list of notes.
   - Click the filter button next to "Pages" at the top of the tree to pick tags from a list (type to find a tag). Select one or more to show only the notes that have all of them. Active filters show as chips above the tree; click a chip to remove it, or use "Clear" in the list.
 

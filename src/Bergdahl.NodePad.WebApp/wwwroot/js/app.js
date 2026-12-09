@@ -29,7 +29,9 @@ let serverBreadcrumbs = null;
 const tagsBar = document.getElementById('tags-bar');
 const tagsView = document.getElementById('tags-view');
 const tagsEdit = document.getElementById('tags-edit');
+// The tags field is the template's tags input (js/tags.js); the hidden input holds the tags, comma separated
 const tagsInput = document.getElementById('tags-input');
+const tagsValue = document.getElementById('tags-value');
 
 async function fetchMetaTags(path) {
     try {
@@ -47,16 +49,24 @@ function renderTagsChips(tags) {
     if (!tagsView) return;
     const items = (tags && tags.length) ? tags : [];
     if (items.length === 0) {
-        tagsView.innerHTML = '<span class="tag-chip" title="No tags">No tags</span>';
+        tagsView.innerHTML = '<p class="muted tags-none">No tags</p>';
         return;
     }
-    // Render each tag as a selectable chip; mark selected if it is part of the active tagFilter
+    // The template's read-only tag row; each tag is a button that toggles it in the tag filter
     const active = new Set(tagFilter.map(normalizeTag));
-    tagsView.innerHTML = items.map(t => {
-        const norm = normalizeTag(t);
-        const selClass = active.has(norm) ? ' selected' : '';
-        return `<span class="tag-chip selectable${selClass}" data-tag="${norm}" title="Filter by tag: ${t}">${t}</span>`;
-    }).join(' ');
+    tagsView.innerHTML = '<ul class="tag-row" aria-label="Tags">' + items.map(t => {
+        const norm = escapeHtml(normalizeTag(t));
+        const display = escapeHtml(t);
+        return `<li><button type="button" class="tag" data-tag="${norm}" aria-pressed="${active.has(normalizeTag(t))}" ` +
+               `title="Filter by tag: ${display}">${display}</button></li>`;
+    }).join('') + '</ul>';
+}
+
+function setTagsValue(tags) {
+    if (!tagsValue) return;
+    tagsInput.value = '';
+    tagsValue.value = (tags || []).join(',');
+    tagsValue.dispatchEvent(new Event('change', { bubbles: true })); // js/tags.js redraws the chips
 }
 
 async function updateTagsUI() {
@@ -67,13 +77,12 @@ async function updateTagsUI() {
 
     const tags = await fetchMetaTags(currentPath);
     if (isEditMode) {
-        if (tagsEdit) tagsEdit.style.display = 'block';
+        if (tagsEdit) tagsEdit.style.display = '';
         if (tagsView) tagsView.style.display = 'none';
-        // End with ", " so the next tag can be typed straight away
-        if (tagsInput) tagsInput.value = (tags && tags.length) ? tags.join(', ') + ', ' : '';
+        setTagsValue(tags);
     } else {
         if (tagsEdit) tagsEdit.style.display = 'none';
-        if (tagsView) tagsView.style.display = 'flex';
+        if (tagsView) tagsView.style.display = '';
         renderTagsChips(tags || []);
     }
 }
@@ -81,9 +90,9 @@ async function updateTagsUI() {
 // Make page tags clickable to apply filter
 if (tagsView) {
     tagsView.addEventListener('click', (e) => {
-        const chip = e.target.closest('.tag-chip.selectable');
-        if (!chip) return;
-        toggleTagFilter(chip.getAttribute('data-tag'));
+        const tag = e.target.closest('.tag[data-tag]');
+        if (!tag) return;
+        toggleTagFilter(tag.getAttribute('data-tag'));
     });
 }
 
@@ -953,8 +962,8 @@ function setTagFilter(tags) {
     tagFilter = Array.from(new Set((tags || []).map(normalizeTag).filter(Boolean)));
     // Keep the page tag chips and the popover checkboxes in sync with the filter
     const active = new Set(tagFilter);
-    document.querySelectorAll('#tags-view .tag-chip.selectable').forEach(chip => {
-        chip.classList.toggle('selected', active.has(chip.getAttribute('data-tag')));
+    document.querySelectorAll('#tags-view .tag[data-tag]').forEach(tag => {
+        tag.setAttribute('aria-pressed', String(active.has(tag.getAttribute('data-tag'))));
     });
     document.querySelectorAll('#tag-filter-list input[type="checkbox"]').forEach(cb => {
         cb.checked = active.has(cb.getAttribute('data-tag'));
@@ -1061,138 +1070,6 @@ menu.addEventListener('click', (e) => {
     const chip = e.target.closest('.active-tag-chip');
     if (chip) toggleTagFilter(chip.getAttribute('data-tag'));
 });
-
-// Tag suggestions while editing a note's tags: the existing tags that start with the tag at the cursor,
-// then those that contain it, each most used first, leaving out the ones already in the field.
-// An empty tag (after a comma) lists them all, alphabetically.
-
-const tagSuggestions = document.getElementById('tag-suggestions');
-let tagSuggestionItems = [];
-let tagSuggestionSelected = -1;
-
-// Every known tag with the number of notes that have it
-function knownTagCounts() {
-    const counts = new Map();
-    for (const list of Object.values(tagsIndex)) {
-        for (const t of list || []) counts.set(t, (counts.get(t) || 0) + 1);
-    }
-    return Array.from(allKnownTags.keys())
-        .map(norm => ({ tag: norm, count: counts.get(norm) || 0 }))
-        .sort((a, b) => a.tag.localeCompare(b.tag));
-}
-
-// The tag the cursor is in: its start and end in the field, and its text
-function currentTagToken() {
-    const value = tagsInput.value;
-    const cursor = tagsInput.selectionStart ?? value.length;
-    const start = value.lastIndexOf(',', cursor - 1) + 1;
-    const comma = value.indexOf(',', cursor);
-    const end = comma < 0 ? value.length : comma;
-    return { start, end, text: normalizeTag(value.slice(start, end)) };
-}
-
-function updateTagSuggestions() {
-    if (!tagsInput || !tagSuggestions) return;
-    const token = currentTagToken();
-    const value = tagsInput.value;
-    const others = new Set((value.slice(0, token.start) + ',' + value.slice(token.end)).split(',')
-        .map(normalizeTag).filter(Boolean));
-    const q = token.text;
-    const candidates = knownTagCounts().filter(t => !others.has(t.tag));
-    if (q) candidates.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-    const starts = candidates.filter(t => t.tag.startsWith(q));
-    const contains = q ? candidates.filter(t => !t.tag.startsWith(q) && t.tag.includes(q)) : [];
-    tagSuggestionItems = [...starts, ...contains];
-    // Nothing more to suggest when the tag typed is the only match
-    if (tagSuggestionItems.length === 1 && tagSuggestionItems[0].tag === q) tagSuggestionItems = [];
-    if (!tagSuggestionItems.length) {
-        closeTagSuggestions();
-        return;
-    }
-    tagSuggestionSelected = q ? 0 : -1;
-    tagSuggestions.innerHTML = tagSuggestionItems.map((t, i) =>
-        `<li class="search-result" id="tag-suggestion-${i}" role="option" data-index="${i}">` +
-        `<span class="icon">sell</span><span class="tag-suggestion-name">${escapeHtml(t.tag)}</span>` +
-        `<small class="tag-suggestion-count">${t.count}</small></li>`).join('');
-    tagSuggestions.hidden = false;
-    tagsInput.setAttribute('aria-expanded', 'true');
-    highlightTagSuggestion();
-}
-
-function highlightTagSuggestion() {
-    tagSuggestions.querySelectorAll('.search-result').forEach((li, i) => {
-        li.setAttribute('aria-selected', String(i === tagSuggestionSelected));
-        if (i === tagSuggestionSelected) li.scrollIntoView({ block: 'nearest' });
-    });
-    if (tagSuggestionSelected >= 0) tagsInput.setAttribute('aria-activedescendant', `tag-suggestion-${tagSuggestionSelected}`);
-    else tagsInput.removeAttribute('aria-activedescendant');
-}
-
-function closeTagSuggestions() {
-    if (!tagsInput || !tagSuggestions) return;
-    tagSuggestionItems = [];
-    tagSuggestionSelected = -1;
-    tagSuggestions.hidden = true;
-    tagSuggestions.replaceChildren();
-    tagsInput.setAttribute('aria-expanded', 'false');
-    tagsInput.removeAttribute('aria-activedescendant');
-}
-
-// Puts the tag in place of the one at the cursor, followed by ", " for the next one
-function acceptTagSuggestion(index) {
-    const item = tagSuggestionItems[index];
-    if (!item) return;
-    const token = currentTagToken();
-    const value = tagsInput.value;
-    const before = value.slice(0, token.start).replace(/\s*$/, '');
-    const after = value.slice(token.end).replace(/^,?\s*/, '');
-    const head = (before ? before + ' ' : '') + item.tag + ', ';
-    tagsInput.value = head + after;
-    tagsInput.setSelectionRange(head.length, head.length);
-    tagsInput.focus();
-    updateTagSuggestions();
-}
-
-if (tagsInput && tagSuggestions) {
-    tagSuggestions.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field
-    tagSuggestions.addEventListener('click', (e) => {
-        const li = e.target.closest('[data-index]');
-        if (li) acceptTagSuggestion(Number(li.getAttribute('data-index')));
-    });
-
-    tagsInput.addEventListener('input', updateTagSuggestions);
-    tagsInput.addEventListener('focus', updateTagSuggestions);
-    tagsInput.addEventListener('click', updateTagSuggestions);
-    tagsInput.addEventListener('blur', closeTagSuggestions);
-
-    tagsInput.addEventListener('keydown', (e) => {
-        const open = !tagSuggestions.hidden;
-        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.altKey) {
-            e.preventDefault();
-            if (!open) {
-                updateTagSuggestions();
-                return;
-            }
-            const n = tagSuggestionItems.length;
-            tagSuggestionSelected = e.key === 'ArrowDown'
-                ? (tagSuggestionSelected + 1) % n
-                : (tagSuggestionSelected <= 0 ? n - 1 : tagSuggestionSelected - 1);
-            highlightTagSuggestion();
-        } else if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && open && tagSuggestionSelected >= 0) {
-            e.preventDefault();
-            acceptTagSuggestion(tagSuggestionSelected);
-        } else if (e.key === 'Escape' && open) {
-            e.preventDefault();
-            e.stopPropagation();
-            closeTagSuggestions();
-        }
-    });
-
-    // Arrow keys and Home/End move the cursor to another tag
-    tagsInput.addEventListener('keyup', (e) => {
-        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateTagSuggestions();
-    });
-}
 
 function collectFilesFromStructure(nodes, acc) {
     for (const n of nodes) {
@@ -1724,8 +1601,8 @@ async function saveFile() {
         // Collect tags from input but let the server merge them into the markdown
         let tagsParam = '';
         let tagsArray = [];
-        if (tagsInput) {
-            tagsArray = tagsInput.value.split(',').map(t => t.trim()).filter(Boolean);
+        if (tagsValue) {
+            tagsArray = tagsValue.value.split(',').map(t => t.trim()).filter(Boolean);
             tagsParam = `&tags=${encodeURIComponent(tagsArray.join(', '))}`;
         }
 
