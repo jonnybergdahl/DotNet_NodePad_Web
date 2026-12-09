@@ -60,6 +60,31 @@ Hosting in IIS
 - nodepad.json and nodepad.auth.json are not included when you publish NodePad, so deploying a new version keeps the server's settings and account.
 - Use HTTPS if NodePad is reachable from other machines, so passwords and cookies are not sent in clear text.
 
+Hosting on Linux
+- Build with ./publish-linux.sh (linux-x64), or ./publish-linux.sh linux-arm64 for a Raspberry Pi or other ARM board. The build is self-contained, so the server doesn't need .NET installed, only the ICU libraries most distributions already have (libicu).
+- Copy the publish folder to the server, for example to /opt/nodepad, and start NodePad from inside that folder: it looks for the Pages folder in the current folder. Set the address with ASPNETCORE_URLS, for example ASPNETCORE_URLS=http://0.0.0.0:5000 ./Bergdahl.NodePad.WebApp
+- The user running NodePad needs write access to the folder, for the same files and folders as under IIS plus the Logs folder. To run it as its own user: sudo useradd -r -s /usr/sbin/nologin nodepad, then sudo chown -R nodepad: /opt/nodepad
+- To start NodePad with the server, add a systemd service in /etc/systemd/system/nodepad.service, then run sudo systemctl enable --now nodepad. WorkingDirectory must be the NodePad folder.
+
+```ini
+[Unit]
+Description=NodePad
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/nodepad
+ExecStart=/opt/nodepad/Bergdahl.NodePad.WebApp
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+User=nodepad
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+- To update, copy a new build over the folder and restart the service (sudo systemctl restart nodepad). Don't delete the Pages, Backups, Keys and Logs folders when you copy.
+- For HTTPS, put a reverse proxy such as nginx or Caddy in front and let NodePad listen on 127.0.0.1 only, as in the service above.
+
 ## Using NodePad from Claude and other AI assistants (MCP)
 
 NodePad has a built-in MCP server, so AI assistants such as Claude Code can search, read, create and edit your notes, and read and update your to do lists, including removing single items. Notes and whole to do lists cannot be deleted through it.
