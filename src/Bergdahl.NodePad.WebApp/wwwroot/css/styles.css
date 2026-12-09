@@ -457,6 +457,38 @@
     max-width: 520px;
 }
 
+/* Existing tags suggested while typing, in the search results' dropdown */
+.tags-combo {
+    position: relative;
+    display: block;
+}
+
+.tag-suggestions {
+    max-height: min(40vh, 280px);
+    font-size: 0.9rem;
+}
+
+.tag-suggestions .search-result {
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+}
+
+.tag-suggestions .search-result .icon {
+    font-size: 18px;
+}
+
+.tag-suggestion-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tag-suggestions .search-result .tag-suggestion-count {
+    margin-left: auto;
+}
+
 .tag-chip {
     display: inline-flex;
     align-items: center;

@@ -140,7 +140,11 @@
                 <div id="tags-edit" class="tags-edit">
                     <label class="field">
                         <span>Tags (comma separated)</span>
-                        <input id="tags-input" type="text">
+                        <span class="tags-combo">
+                            <input id="tags-input" type="text" autocomplete="off" spellcheck="false"
+                                   role="combobox" aria-expanded="false" aria-controls="tag-suggestions" aria-autocomplete="list">
+                            <ul class="search-results tag-suggestions" id="tag-suggestions" role="listbox" aria-label="Existing tags" hidden></ul>
+                        </span>
                     </label>
                 </div>
             </div>

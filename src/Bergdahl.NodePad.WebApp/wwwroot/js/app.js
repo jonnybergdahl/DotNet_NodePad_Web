@@ -69,7 +69,8 @@ async function updateTagsUI() {
     if (isEditMode) {
         if (tagsEdit) tagsEdit.style.display = 'block';
         if (tagsView) tagsView.style.display = 'none';
-        if (tagsInput) tagsInput.value = (tags || []).join(', ');
+        // End with ", " so the next tag can be typed straight away
+        if (tagsInput) tagsInput.value = (tags && tags.length) ? tags.join(', ') + ', ' : '';
     } else {
         if (tagsEdit) tagsEdit.style.display = 'none';
         if (tagsView) tagsView.style.display = 'flex';
@@ -1060,6 +1061,138 @@ menu.addEventListener('click', (e) => {
     const chip = e.target.closest('.active-tag-chip');
     if (chip) toggleTagFilter(chip.getAttribute('data-tag'));
 });
+
+// Tag suggestions while editing a note's tags: the existing tags that start with the tag at the cursor,
+// then those that contain it, each most used first, leaving out the ones already in the field.
+// An empty tag (after a comma) lists them all, alphabetically.
+
+const tagSuggestions = document.getElementById('tag-suggestions');
+let tagSuggestionItems = [];
+let tagSuggestionSelected = -1;
+
+// Every known tag with the number of notes that have it
+function knownTagCounts() {
+    const counts = new Map();
+    for (const list of Object.values(tagsIndex)) {
+        for (const t of list || []) counts.set(t, (counts.get(t) || 0) + 1);
+    }
+    return Array.from(allKnownTags.keys())
+        .map(norm => ({ tag: norm, count: counts.get(norm) || 0 }))
+        .sort((a, b) => a.tag.localeCompare(b.tag));
+}
+
+// The tag the cursor is in: its start and end in the field, and its text
+function currentTagToken() {
+    const value = tagsInput.value;
+    const cursor = tagsInput.selectionStart ?? value.length;
+    const start = value.lastIndexOf(',', cursor - 1) + 1;
+    const comma = value.indexOf(',', cursor);
+    const end = comma < 0 ? value.length : comma;
+    return { start, end, text: normalizeTag(value.slice(start, end)) };
+}
+
+function updateTagSuggestions() {
+    if (!tagsInput || !tagSuggestions) return;
+    const token = currentTagToken();
+    const value = tagsInput.value;
+    const others = new Set((value.slice(0, token.start) + ',' + value.slice(token.end)).split(',')
+        .map(normalizeTag).filter(Boolean));
+    const q = token.text;
+    const candidates = knownTagCounts().filter(t => !others.has(t.tag));
+    if (q) candidates.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    const starts = candidates.filter(t => t.tag.startsWith(q));
+    const contains = q ? candidates.filter(t => !t.tag.startsWith(q) && t.tag.includes(q)) : [];
+    tagSuggestionItems = [...starts, ...contains];
+    // Nothing more to suggest when the tag typed is the only match
+    if (tagSuggestionItems.length === 1 && tagSuggestionItems[0].tag === q) tagSuggestionItems = [];
+    if (!tagSuggestionItems.length) {
+        closeTagSuggestions();
+        return;
+    }
+    tagSuggestionSelected = q ? 0 : -1;
+    tagSuggestions.innerHTML = tagSuggestionItems.map((t, i) =>
+        `<li class="search-result" id="tag-suggestion-${i}" role="option" data-index="${i}">` +
+        `<span class="icon">sell</span><span class="tag-suggestion-name">${escapeHtml(t.tag)}</span>` +
+        `<small class="tag-suggestion-count">${t.count}</small></li>`).join('');
+    tagSuggestions.hidden = false;
+    tagsInput.setAttribute('aria-expanded', 'true');
+    highlightTagSuggestion();
+}
+
+function highlightTagSuggestion() {
+    tagSuggestions.querySelectorAll('.search-result').forEach((li, i) => {
+        li.setAttribute('aria-selected', String(i === tagSuggestionSelected));
+        if (i === tagSuggestionSelected) li.scrollIntoView({ block: 'nearest' });
+    });
+    if (tagSuggestionSelected >= 0) tagsInput.setAttribute('aria-activedescendant', `tag-suggestion-${tagSuggestionSelected}`);
+    else tagsInput.removeAttribute('aria-activedescendant');
+}
+
+function closeTagSuggestions() {
+    if (!tagsInput || !tagSuggestions) return;
+    tagSuggestionItems = [];
+    tagSuggestionSelected = -1;
+    tagSuggestions.hidden = true;
+    tagSuggestions.replaceChildren();
+    tagsInput.setAttribute('aria-expanded', 'false');
+    tagsInput.removeAttribute('aria-activedescendant');
+}
+
+// Puts the tag in place of the one at the cursor, followed by ", " for the next one
+function acceptTagSuggestion(index) {
+    const item = tagSuggestionItems[index];
+    if (!item) return;
+    const token = currentTagToken();
+    const value = tagsInput.value;
+    const before = value.slice(0, token.start).replace(/\s*$/, '');
+    const after = value.slice(token.end).replace(/^,?\s*/, '');
+    const head = (before ? before + ' ' : '') + item.tag + ', ';
+    tagsInput.value = head + after;
+    tagsInput.setSelectionRange(head.length, head.length);
+    tagsInput.focus();
+    updateTagSuggestions();
+}
+
+if (tagsInput && tagSuggestions) {
+    tagSuggestions.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field
+    tagSuggestions.addEventListener('click', (e) => {
+        const li = e.target.closest('[data-index]');
+        if (li) acceptTagSuggestion(Number(li.getAttribute('data-index')));
+    });
+
+    tagsInput.addEventListener('input', updateTagSuggestions);
+    tagsInput.addEventListener('focus', updateTagSuggestions);
+    tagsInput.addEventListener('click', updateTagSuggestions);
+    tagsInput.addEventListener('blur', closeTagSuggestions);
+
+    tagsInput.addEventListener('keydown', (e) => {
+        const open = !tagSuggestions.hidden;
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.altKey) {
+            e.preventDefault();
+            if (!open) {
+                updateTagSuggestions();
+                return;
+            }
+            const n = tagSuggestionItems.length;
+            tagSuggestionSelected = e.key === 'ArrowDown'
+                ? (tagSuggestionSelected + 1) % n
+                : (tagSuggestionSelected <= 0 ? n - 1 : tagSuggestionSelected - 1);
+            highlightTagSuggestion();
+        } else if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && open && tagSuggestionSelected >= 0) {
+            e.preventDefault();
+            acceptTagSuggestion(tagSuggestionSelected);
+        } else if (e.key === 'Escape' && open) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeTagSuggestions();
+        }
+    });
+
+    // Arrow keys and Home/End move the cursor to another tag
+    tagsInput.addEventListener('keyup', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateTagSuggestions();
+    });
+}
 
 function collectFilesFromStructure(nodes, acc) {
     for (const n of nodes) {
