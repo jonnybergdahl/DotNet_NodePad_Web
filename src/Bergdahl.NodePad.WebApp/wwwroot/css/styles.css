@@ -541,6 +541,27 @@
     color: var(--color-accent);
 }
 
+/* Mermaid diagrams (app.js swaps the code block's content for the diagram) */
+.toastui-editor-contents pre.mermaid-diagram {
+    background: transparent;
+    padding: var(--space-2) 0;
+    text-align: center;
+    overflow-x: auto;
+}
+
+.toastui-editor-contents pre.mermaid-diagram svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.toastui-editor-contents .mermaid-error {
+    display: block;
+    margin-bottom: var(--space-2);
+    color: var(--color-error);
+    font-family: var(--font-sans);
+    white-space: pre-wrap;
+}
+
 .toastui-editor-defaultUI-toolbar,
 .toastui-editor-dark .toastui-editor-defaultUI-toolbar {
     background: var(--color-surface-alt);

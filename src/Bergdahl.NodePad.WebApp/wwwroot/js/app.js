@@ -149,6 +149,85 @@ function resolveCodeSyntaxPlugin() {
     return null;
 }
 
+// Mermaid: ```mermaid code blocks are drawn as diagrams in the viewer and the editor's preview.
+// Toast UI renders them as ordinary code blocks; the code is swapped for the diagram afterwards.
+// The viewer and editor are recreated on a theme change, so diagrams are redrawn in the new colours.
+const MERMAID_BLOCKS = '#editor code[data-language="mermaid"], .toastui-editor-md-preview code[data-language="mermaid"]';
+let mermaidCounter = 0;
+let mermaidTimer = null;
+
+// Mermaid's base theme, coloured from the app's tokens
+function mermaidConfig() {
+    const css = getComputedStyle(document.documentElement);
+    const token = name => css.getPropertyValue(name).trim();
+    return {
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: 'base',
+        fontFamily: token('--font-sans'),
+        themeVariables: {
+            darkMode: getEffectiveTheme() === 'dark',
+            background: token('--color-surface'),
+            fontFamily: token('--font-sans'),
+            primaryColor: token('--color-accent-soft'),
+            primaryTextColor: token('--color-text'),
+            primaryBorderColor: token('--color-accent'),
+            secondaryColor: token('--color-surface-alt'),
+            secondaryTextColor: token('--color-text'),
+            secondaryBorderColor: token('--color-border'),
+            tertiaryColor: token('--color-surface-hover'),
+            tertiaryTextColor: token('--color-text'),
+            tertiaryBorderColor: token('--color-border'),
+            lineColor: token('--color-text-muted'),
+            edgeLabelBackground: token('--color-surface'),
+            clusterBkg: token('--color-surface-alt'),
+            clusterBorder: token('--color-border'),
+            textColor: token('--color-text'),
+            noteBkgColor: token('--color-surface-alt'),
+            noteTextColor: token('--color-text'),
+            noteBorderColor: token('--color-border')
+        }
+    };
+}
+
+async function renderMermaidBlocks() {
+    if (!window.mermaid) return;
+    const blocks = [...document.querySelectorAll(MERMAID_BLOCKS)]
+        .map(code => code.closest('pre'))
+        .filter(pre => pre && !pre.hasAttribute('data-mermaid'));
+    if (!blocks.length) return;
+    mermaid.initialize(mermaidConfig());
+    for (const pre of blocks) {
+        const code = pre.querySelector('code');
+        const source = code.textContent;
+        pre.setAttribute('data-mermaid', 'pending');
+        try {
+            await mermaid.parse(source);
+            const { svg } = await mermaid.render(`mermaid-${++mermaidCounter}`, source);
+            // Toast UI may have replaced the block while the diagram was drawn
+            if (!pre.isConnected) continue;
+            pre.innerHTML = svg;
+            pre.setAttribute('data-mermaid', 'done');
+            pre.classList.add('mermaid-diagram');
+        } catch (e) {
+            if (!pre.isConnected) continue;
+            const message = document.createElement('span');
+            message.className = 'mermaid-error';
+            message.textContent = `Diagram error: ${(e && e.message ? e.message : String(e)).trim()}`;
+            pre.insertBefore(message, code);
+            pre.setAttribute('data-mermaid', 'error');
+        }
+    }
+}
+
+// Rendering happens shortly after the viewer or the preview changes, so typing isn't slowed down
+function scheduleMermaidRender() {
+    clearTimeout(mermaidTimer);
+    mermaidTimer = setTimeout(renderMermaidBlocks, 200);
+}
+new MutationObserver(scheduleMermaidRender)
+    .observe(document.getElementById('editor').parentNode, { childList: true, subtree: true });
+
 // Modal elements
 const modalOverlay = document.getElementById('modal-overlay');
 const modalTitle = document.getElementById('modal-title');

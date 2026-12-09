@@ -16,7 +16,7 @@ A fast, lightweight notes web app that uses plain Markdown files. Create, organi
 ## What you can do with NodePad
 
 - Browse your notes in a simple, clean interface
-- Write notes in Markdown format with preview
+- Write notes in Markdown format with preview, including Mermaid diagrams
 - Organize notes in folders, with drag&drop support
 - Add tags to notes and quickly filter by tag
 - Add images to your notes
@@ -89,6 +89,7 @@ The API key only grants access to /mcp, not to the rest of the app. Only a hash 
 - Edit and format
   - Click “Edit” to open the Markdown editor, with a live preview next to it. Click “Save” when you are done, or “Cancel” to discard your changes.
   - Code blocks are highlighted automatically.
+  - Code blocks marked `mermaid` are drawn as [Mermaid](https://mermaid.js.org) diagrams (flowcharts, sequence diagrams and more), in the viewer and in the editor's preview. If a diagram has an error, the code is shown with the error message above it.
 
 - Tags and filtering
   - Add tags while editing using the tag field (comma separated). Tags are stored in lowercase.
@@ -195,7 +196,7 @@ Some options can only be set by editing nodepad.json (or appsettings.json):
   - Yes. If you upload a file with the same name, it replaces the existing one in that note’s folder.
 
 - Does NodePad work offline?
-  - Your notes stay on your own machine, but the browser loads the Markdown editor, fonts and icons from public CDNs, so it needs an internet connection.
+  - Your notes stay on your own machine, but the browser loads the Markdown editor, the diagram library, fonts and icons from public CDNs, so it needs an internet connection.
 
 ## Need help or want to contribute?
 

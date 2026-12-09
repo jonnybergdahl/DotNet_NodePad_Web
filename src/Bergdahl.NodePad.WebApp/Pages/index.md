@@ -7,7 +7,7 @@ A fast, lightweight notes web app that uses plain Markdown files. Create, organi
 ## What you can do with NodePad
 
 - Browse your notes in a simple, clean interface
-- Write notes in Markdown format with preview
+- Write notes in Markdown format with preview, including Mermaid diagrams
 - Organize notes in folders, with drag&drop support
 - Add tags to notes and quickly filter by tag
 - Add images to your notes

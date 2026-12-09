@@ -8,6 +8,7 @@
 - Edit and format
   - Click “Edit” to open the Markdown editor, with a live preview next to it. Click “Save” when you are done, or “Cancel” to discard your changes.
   - Code blocks are highlighted automatically.
+  - Code blocks marked `mermaid` are drawn as [Mermaid](https://mermaid.js.org) diagrams (flowcharts, sequence diagrams and more), in the viewer and in the editor's preview. If a diagram has an error, the code is shown with the error message above it.
 
 - Tags and filtering
   - Add tags while editing using the tag field (comma separated). Tags are stored in lowercase.

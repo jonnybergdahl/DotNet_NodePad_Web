@@ -15,6 +15,7 @@ This is a page in the Folder directory.
 - [Task List](#task-list)
 - [Links & Images](#links--images)
 - [Code & Syntax Highlighting](#code--syntax-highlighting)
+- [Diagrams](#diagrams)
 - [Tables](#tables)
 - [Horizontal Rules](#horizontal-rules)
 - [Footnotes](#footnotes)
@@ -124,6 +125,25 @@ print(dolor(4))
 ```
 
 > Tip: Use <kbd>Ctrl</kbd> + <kbd>F</kbd> (or <kbd>⌘</kbd> + <kbd>F</kbd> on macOS) to find “ipsum” occurrences.
+
+---
+
+## Diagrams
+
+Code blocks marked `mermaid` are drawn as diagrams:
+
+```mermaid
+flowchart LR
+    A[Lorem] --> B{Ipsum?}
+    B -->|Yes| C[Dolor]
+    B -->|No| D[Sit amet]
+```
+
+```mermaid
+sequenceDiagram
+    Lorem->>Ipsum: Dolor sit amet?
+    Ipsum-->>Lorem: Consectetur adipiscing
+```
 
 ---
 

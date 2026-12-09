@@ -21,7 +21,7 @@
   - Yes. If you upload a file with the same name, it replaces the existing one in that note’s folder.
 
 - Does NodePad work offline?
-  - Your notes stay on your own machine, but the browser loads the Markdown editor, fonts and icons from public CDNs, so it needs an internet connection.
+  - Your notes stay on your own machine, but the browser loads the Markdown editor, the diagram library, fonts and icons from public CDNs, so it needs an internet connection.
 
 ## Need help or want to contribute?
 
