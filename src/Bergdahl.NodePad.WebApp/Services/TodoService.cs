@@ -238,6 +238,53 @@ public class TodoService
         return GetList(Path.GetFileNameWithoutExtension(path));
     }
 
+    /// <summary>
+    /// After notes have moved: changes their paths in item text (such as "see Projects/Ideas.md", which the
+    /// To do page shows as a link) to the new paths. Matches whole paths, ignoring case, like the To do page.
+    /// Changed lists are synced to Home Assistant. Returns the number of items changed.
+    /// </summary>
+    public int ReplaceNotePaths(IReadOnlyList<MovedNote> moved)
+    {
+        if (moved.Count == 0 || !Directory.Exists(FolderPath)) return 0;
+
+        var newPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var note in moved) newPaths[note.OldPath] = note.Path;
+        var pattern = new Regex(
+            @"(?<![\w/])(" + string.Join("|", newPaths.Keys.OrderByDescending(p => p.Length).Select(Regex.Escape)) + @")(?![\w/])",
+            RegexOptions.IgnoreCase);
+
+        var count = 0;
+        var changedLists = new List<string>();
+        lock (WriteLock)
+        {
+            foreach (var path in Directory.EnumerateFiles(FolderPath, "*.md"))
+            {
+                var lines = ReadLines(path, out var newline);
+                var changed = false;
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    var item = ParseItem(lines[i]);
+                    if (item == null) continue;
+                    var text = pattern.Replace(item.Text, m => newPaths[m.Value]);
+                    if (text == item.Text) continue;
+                    lines[i] = FormatItem(item.Indent, item.Bullet, item.Done, text, item.DoneDate);
+                    changed = true;
+                    count++;
+                }
+                if (!changed) continue;
+                WriteLines(path, lines, newline);
+                changedLists.Add(Path.GetFileNameWithoutExtension(path));
+            }
+        }
+
+        if (changedLists.Count == 0) return 0;
+        _logger.LogInformation("Note paths updated in to do lists: {Lists}", string.Join(", ", changedLists));
+        _notes.RequestBackup();
+        _changes.Notify();
+        foreach (var name in changedLists) _homeAssistant.ListChanged(name);
+        return count;
+    }
+
     // ---------------------------------------------------------------------
     // Parsing and formatting
     // ---------------------------------------------------------------------

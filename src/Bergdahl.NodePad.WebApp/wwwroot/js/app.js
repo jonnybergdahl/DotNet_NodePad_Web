@@ -862,6 +862,24 @@ btnDelete.addEventListener('click', async function() {
     }
 });
 
+// After a move or rename the server points links in other notes (and note paths in to do items) at the
+// new paths. Reloads the open note if its links changed, and says what was updated.
+function reportMoveLinks(data, done) {
+    const notes = Array.isArray(data?.updatedNotes) ? data.updatedNotes : [];
+    const items = data?.updatedTodoItems || 0;
+    const parts = [];
+    if (notes.length) parts.push(`links in ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`);
+    if (items) parts.push(`${items} to do ${items === 1 ? 'item' : 'items'}`);
+    if (currentPath && notes.includes(currentPath)) {
+        if (isEditMode) {
+            showToast('Links in this note were updated on disk. Saving your edits will undo that.', 'warning');
+        } else {
+            loadFile(currentPath);
+        }
+    }
+    showToast(parts.length ? `${done}. Updated ${parts.join(' and ')}.` : `${done} successfully`, 'success');
+}
+
 if (btnRename) btnRename.addEventListener('click', async function() {
     try {
         if (!(currentPath || selectedFolderPath)) {
@@ -906,7 +924,7 @@ if (btnRename) btnRename.addEventListener('click', async function() {
         try { expandAncestorsForPath(newPath, renamingFolder); } catch {}
         await loadMenu();
         updateToolbar();
-        showToast('Renamed successfully', 'success');
+        reportMoveLinks(data, 'Renamed');
     } catch (err) {
         console.error('Rename failed', err);
         showToast(`Rename failed: ${err.message}`, 'error');
@@ -1344,6 +1362,7 @@ function attachRootDropzoneEvents(){
             // Reload menu to reflect changes
             try { await loadMenu(false, true); } catch {}
             updateToolbar();
+            reportMoveLinks(data, 'Moved');
         } catch (err){
             console.error('Move to root failed', err);
             showToast && showToast('Move failed', 'error');
@@ -1408,7 +1427,7 @@ menu.addEventListener('drop', async function(e){
         }
         await loadMenu();
         updateToolbar();
-        showToast('Moved successfully', 'success');
+        reportMoveLinks(data, 'Moved');
     } catch (err) {
         console.error('Move failed', err);
         showToast(`Move failed: ${err.message}`, 'error');

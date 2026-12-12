@@ -172,9 +172,10 @@ The frontend uses server-side endpoints for tags and filtered/sorted structure t
   - Parameters:
     - source (required): relative path of the file ("Folder/file.md") or folder ("Folder/Sub") to move.
     - destination (optional): relative path of the destination directory. Use an empty string to move to the root folder.
-  - Returns JSON: { oldPath: string, path: string, type: "file"|"directory" }
+  - Returns JSON: { oldPath: string, path: string, type: "file"|"directory", updatedNotes: string[], updatedTodoItems: number }
   - Notes:
     - When moving a file, a matching .meta file (tags) is moved alongside it if present.
+    - Links follow the move: links in other notes that point at the moved note or into the moved folder, and relative links in the moved notes, are changed so they point at the same files as before. updatedNotes lists the notes that were changed. Note paths in to do items are changed too, and updatedTodoItems counts those items.
     - Safety checks prevent moving outside the Pages root or moving a folder into its own subtree.
   - Examples:
     - Move to another folder: POST /api/pages/move?source=docs/intro.md&destination=archive
@@ -182,7 +183,8 @@ The frontend uses server-side endpoints for tags and filtered/sorted structure t
 
 - POST /api/pages/rename?path=...&newName=...
   - Renames a note or a folder in place. For notes, .md is added to newName if missing, and the .meta file is renamed too. newName is cleaned as for create.
-  - Returns JSON: { oldPath: string, path: string, type: "file"|"directory" }. Returns 400 if the new name is taken.
+  - Returns JSON: { oldPath: string, path: string, type: "file"|"directory", updatedNotes: string[], updatedTodoItems: number }. Returns 400 if the new name is taken.
+  - Links and note paths in to do items follow the rename, as for move.
 
 ## ToDo lists
 

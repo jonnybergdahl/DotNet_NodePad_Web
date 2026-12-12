@@ -61,7 +61,7 @@ namespace Bergdahl.NodePad.WebApp.Tests
 
             var moved = await (await client.PostAsync("/api/pages/move?source=Folder/note.md&destination=", null))
                 .Content.ReadFromJsonAsync<JsonElement>();
-            Assert.Equal(new[] { "oldPath", "path", "type" }, Keys(moved));
+            Assert.Equal(new[] { "oldPath", "path", "type", "updatedNotes", "updatedTodoItems" }, Keys(moved));
         }
 
         [Fact]

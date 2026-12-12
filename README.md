@@ -110,6 +110,7 @@ The API key only grants access to /mcp, not to the rest of the app. Only a hash 
   - Use "New Document" and "New Node" in the toolbar to add notes and folders. They are created in the selected folder, or in the folder of the open note.
   - Select a note or folder in the tree and use "Rename" or "Delete" in the toolbar. Deleting a folder that is not empty asks for confirmation first.
   - Drag notes and folders in the tree to move them. Drop on "Pages" at the top of the tree, or on the empty space below it, to move to the root folder.
+  - Moving or renaming a note or folder keeps the links working: links to it from other notes, and links from it to other notes and images, are changed to the new place. Note paths in to do items are changed too. Links to web pages and links that were already broken are left alone. Images stay where they are when a single note moves, and the note's links to them are updated.
 
 - Edit and format
   - Click “Edit” to open the Markdown editor, with a live preview next to it. Click “Save” when you are done, or “Cancel” to discard your changes.
@@ -148,7 +149,7 @@ Click "To do" at the top of the menu to open the To do page. It shows all your t
 - Select **Add item** at the bottom of a list to add an item. Type it in the dialog that opens and press Enter or select **Save**.
 - Tick an item's checkbox when it is done. NodePad notes the date, and done items are moved below the open ones, newest first.
 - Click an item's text, or the pencil that appears when you point at an item, to change it in the same dialog (Enter saves, Esc cancels), and use the cross next to the pencil to delete it.
-- Write a note's path in an item, for example "Publish the library; see Projects/Libraries/MyLib.md", and the To do page shows it as a link named after the note. Click it to open the note. **Link to a note** in the item dialog puts the path of a note you pick at the cursor. Web addresses (https://…) become links too. The item text itself stays plain, so it reads the same in the list file and in Home Assistant. If the note is renamed or moved, the path shows as plain text until you change it.
+- Write a note's path in an item, for example "Publish the library; see Projects/Libraries/MyLib.md", and the To do page shows it as a link named after the note. Click it to open the note. **Link to a note** in the item dialog puts the path of a note you pick at the cursor. Web addresses (https://…) become links too. The item text itself stays plain, so it reads the same in the list file and in Home Assistant. When the note is renamed or moved in NodePad, the path in the item changes with it. A path that matches no note (for example after a note was deleted or renamed outside NodePad) shows as plain text.
 - Done items older than two weeks are hidden, but stay in the list. Tick "Show older done items" to see them again.
 - Click a list's title to collapse it to just the title and its number of open items, and click it again to expand it. The browser remembers which lists are collapsed.
 

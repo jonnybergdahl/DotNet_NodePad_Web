@@ -661,7 +661,7 @@ public class NotesService
             var oldRel = Path.GetRelativePath(rootPath, sourceFileFull).Replace("\\", "/");
             var newRel = Path.GetRelativePath(rootPath, destFileFull).Replace("\\", "/");
             _logger.LogInformation("File moved: {Old} -> {New}", oldRel, newRel);
-            return new MoveResult(oldRel, newRel, "file");
+            return UpdateLinks(new MoveResult(oldRel, newRel, "file"));
         }
 
         // Otherwise, treat as directory move
@@ -687,7 +687,7 @@ public class NotesService
         var oldDirRel = Path.GetRelativePath(rootPath, srcDirFull).Replace("\\", "/");
         var newDirRel = Path.GetRelativePath(rootPath, newDirFull).Replace("\\", "/");
         _logger.LogInformation("Directory moved: {Old} -> {New}", oldDirRel, newDirRel);
-        return new MoveResult(oldDirRel, newDirRel, "directory");
+        return UpdateLinks(new MoveResult(oldDirRel, newDirRel, "directory"));
     }
 
     /// <summary>
@@ -715,9 +715,10 @@ public class NotesService
             File.Move(oldFileFull, newFull);
             MoveMeta(oldFileFull, newFull);
 
+            var relOld = Path.GetRelativePath(rootPath, oldFileFull).Replace("\\", "/");
             var relNew = Path.GetRelativePath(rootPath, newFull).Replace("\\", "/");
-            _logger.LogInformation("File renamed: {Old} -> {New}", path, relNew);
-            return new MoveResult(path.Replace("\\", "/"), relNew, "file");
+            _logger.LogInformation("File renamed: {Old} -> {New}", relOld, relNew);
+            return UpdateLinks(new MoveResult(relOld, relNew, "file"));
         }
 
         // Treat as directory
@@ -735,7 +736,66 @@ public class NotesService
         var relNewDir = Path.GetRelativePath(rootPath, newDirFull).Replace("\\", "/");
         var relOldDir = Path.GetRelativePath(rootPath, oldDirFull).Replace("\\", "/");
         _logger.LogInformation("Directory renamed: {Old} -> {New}", relOldDir, relNewDir);
-        return new MoveResult(relOldDir, relNewDir, "directory");
+        return UpdateLinks(new MoveResult(relOldDir, relNewDir, "directory"));
+    }
+
+    /// <summary>
+    /// After a move or rename: points the links in every note at the moved files again (see
+    /// <see cref="NoteLinks"/>), both the links out of moved notes and the links into them, and fills in
+    /// the notes that moved (for the to do lists) and the notes that were changed.
+    /// </summary>
+    private MoveResult UpdateLinks(MoveResult move)
+    {
+        var isFolder = move.Type == "directory";
+        var oldPrefix = move.OldPath + "/";
+        var newPrefix = move.Path + "/";
+
+        // Old path -> new path, for any file or folder in Pages
+        string MapTarget(string path)
+        {
+            if (string.Equals(path, move.OldPath, StringComparison.OrdinalIgnoreCase)) return move.Path;
+            if (isFolder && path.StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase)) return newPrefix + path[oldPrefix.Length..];
+            return path;
+        }
+        // New path -> old path, for the notes
+        string OldNotePath(string path)
+        {
+            if (!isFolder) return string.Equals(path, move.Path, StringComparison.OrdinalIgnoreCase) ? move.OldPath : path;
+            return path.StartsWith(newPrefix, StringComparison.OrdinalIgnoreCase) ? oldPrefix + path[newPrefix.Length..] : path;
+        }
+        bool Exists(string path)
+        {
+            var full = GetSafeDirectoryPathOrNull(path);
+            return full != null && (File.Exists(full) || Directory.Exists(full));
+        }
+
+        var moved = new List<MovedNote>();
+        var updated = new List<string>();
+        foreach (var file in EnumerateNoteFiles().ToList())
+        {
+            var notePath = RelPath(file).Replace('\\', '/');
+            var oldNotePath = OldNotePath(notePath);
+            if (oldNotePath != notePath) moved.Add(new MovedNote(oldNotePath, notePath));
+            try
+            {
+                var content = File.ReadAllText(file);
+                var rewritten = NoteLinks.Rewrite(content, oldNotePath, notePath, MapTarget, Exists);
+                if (rewritten == content) continue;
+                File.WriteAllText(file, rewritten);
+                updated.Add(notePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Could not update links in {Path}", notePath);
+            }
+        }
+
+        if (updated.Count > 0)
+        {
+            _logger.LogInformation("Links updated after moving {Old} -> {New}: {Notes}", move.OldPath, move.Path, string.Join(", ", updated));
+            StartBackgroundBackup();
+        }
+        return move with { MovedNotes = moved, UpdatedNotes = updated };
     }
 
     // ---------------------------------------------------------------------
@@ -831,6 +891,15 @@ public class NotesService
 
         RejectTodoFolder(fullPath);
         return fullPath;
+    }
+
+    /// <summary>
+    /// Like <see cref="GetSafeDirectoryPath"/>, but null instead of an error for the _ToDo folder.
+    /// </summary>
+    private string? GetSafeDirectoryPathOrNull(string userPath)
+    {
+        try { return GetSafeDirectoryPath(userPath); }
+        catch (NotesException) { return null; }
     }
 
     /// <summary>

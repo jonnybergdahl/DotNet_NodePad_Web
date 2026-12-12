@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Bergdahl.NodePad.WebApp.Models;
 using Bergdahl.NodePad.WebApp.Services;
 
 namespace Bergdahl.NodePad.WebApp;
@@ -148,16 +149,21 @@ public class PagesController: NotesApiController
     }
 
     [HttpPost("move")]
-    public IActionResult Move([FromQuery] string source, [FromQuery] string? destination)
+    public IActionResult Move([FromQuery] string source, [FromQuery] string? destination, [FromServices] TodoService? todos = null)
     {
-        return Execute("moving", $"{source} -> {destination}", () => Ok(_notes.Move(source, destination)));
+        return Execute("moving", $"{source} -> {destination}", () => Ok(WithTodoPaths(_notes.Move(source, destination), todos)));
     }
 
     [HttpPost("rename")]
-    public IActionResult Rename([FromQuery] string path, [FromQuery] string newName)
+    public IActionResult Rename([FromQuery] string path, [FromQuery] string newName, [FromServices] TodoService? todos = null)
     {
-        return Execute("renaming", path, () => Ok(_notes.Rename(path, newName)));
+        return Execute("renaming", path, () => Ok(WithTodoPaths(_notes.Rename(path, newName), todos)));
     }
+
+    // Moved notes keep their links from the to do lists too. TodoService comes from the action, so the
+    // controller can still be built from a NotesService alone.
+    private static MoveResult WithTodoPaths(MoveResult move, TodoService? todos) =>
+        todos == null ? move : move with { UpdatedTodoItems = todos.ReplaceNotePaths(move.MovedNotes) };
 
     [HttpGet("validate-name")]
     public IActionResult ValidateName([FromQuery] string? path, [FromQuery] string type, [FromQuery] string name)

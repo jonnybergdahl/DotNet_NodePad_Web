@@ -4,6 +4,7 @@
   - Use "New Document" and "New Node" in the toolbar to add notes and folders. They are created in the selected folder, or in the folder of the open note.
   - Select a note or folder in the tree and use "Rename" or "Delete" in the toolbar. Deleting a folder that is not empty asks for confirmation first.
   - Drag notes and folders in the tree to move them. Drop on "Pages" at the top of the tree, or on the empty space below it, to move to the root folder.
+  - Moving or renaming a note or folder keeps the links working: links to it from other notes, and links from it to other notes and images, are changed to the new place. Note paths in to do items are changed too. Links to web pages and links that were already broken are left alone. Images stay where they are when a single note moves, and the note's links to them are updated.
 
 - Edit and format
   - Click “Edit” to open the Markdown editor, with a live preview next to it. Click “Save” when you are done, or “Cancel” to discard your changes.

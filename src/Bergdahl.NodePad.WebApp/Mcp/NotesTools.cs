@@ -137,24 +137,31 @@ public class NotesTools
     }
 
     [McpServerTool(Name = "move", Title = "Move note or folder", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Moves a note (with its tags) or a folder into another folder. Fails if the destination already has an entry with the same name.")]
+    [Description("Moves a note (with its tags) or a folder into another folder. Fails if the destination already has an entry with the same name. " +
+                 "Links in notes and note paths in to do items are changed to follow; the result lists the notes that changed.")]
     public static MoveResult Move(
         NotesService notes,
+        TodoService todos,
         [Description("Path of the note or folder to move.")] string source,
         [Description("Destination folder; an empty string means the root folder.")] string destination)
     {
-        return Run(() => notes.Move(source, destination));
+        return Run(() => WithTodoPaths(notes.Move(source, destination), todos));
     }
 
     [McpServerTool(Name = "rename", Title = "Rename note or folder", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Renames a note (with its tags) or a folder in place. For notes, .md is added if missing. Characters not allowed in file names become '-'; the result has the new path.")]
+    [Description("Renames a note (with its tags) or a folder in place. For notes, .md is added if missing. Characters not allowed in file names become '-'; the result has the new path. " +
+                 "Links in notes and note paths in to do items are changed to follow; the result lists the notes that changed.")]
     public static MoveResult Rename(
         NotesService notes,
+        TodoService todos,
         [Description("Path of the note or folder to rename.")] string path,
         [Description("New name only, without folders.")] string newName)
     {
-        return Run(() => notes.Rename(path, newName));
+        return Run(() => WithTodoPaths(notes.Rename(path, newName), todos));
     }
+
+    private static MoveResult WithTodoPaths(MoveResult move, TodoService todos) =>
+        move with { UpdatedTodoItems = todos.ReplaceNotePaths(move.MovedNotes) };
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('/');
 
