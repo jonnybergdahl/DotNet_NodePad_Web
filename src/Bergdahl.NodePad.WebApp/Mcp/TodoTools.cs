@@ -37,7 +37,7 @@ public class TodoTools
     public static TodoList AddTodo(
         TodoService todos,
         [Description("Name of the list.")] string list,
-        [Description("Text of the item, a single line.")] string text)
+        [Description("Text of the item, a single line. To refer to a note, write its path, e.g. 'see Projects/Ideas.md': the To do page shows it as a link to the note.")] string text)
     {
         return NotesTools.Run(() => todos.AddItem(list, text));
     }

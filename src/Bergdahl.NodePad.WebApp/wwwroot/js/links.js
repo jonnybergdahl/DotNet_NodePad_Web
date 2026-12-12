@@ -1,14 +1,18 @@
 // "Insert link" dialog for the editor toolbar, in place of Toast UI's own link popup: type a URL as before,
 // or pick a note in the tree to link to it with a path relative to the open note.
+// The To do item dialog uses it too (todoLinkTarget in todo.js): there a picked note gives its full path.
 // Loaded before app.js; uses its state (editor, currentPath) and todoEscape from todo.js only when
 // the user acts, after all scripts have loaded.
 
 const linkOverlay = document.getElementById('link-overlay');
 const linkUrlInput = document.getElementById('link-url');
 const linkTextInput = document.getElementById('link-text');
+const linkTextField = document.getElementById('link-text-field');
 const linkTree = document.getElementById('link-tree');
 
-let linkEditor = null;   // the editor the link goes into
+// Where the link goes: { selectedText, fromPath, showText, insert(url, text), focus() }.
+// fromPath is the open note for relative links, or null for a note's full path.
+let linkTarget = null;
 let linkTextAuto = '';   // link text filled in from a picked note, replaced when another note is picked
 
 // Toolbar item for createEditor() in app.js; a new element each time, as every editor needs its own
@@ -17,7 +21,7 @@ function createLinkToolbarItem() {
     button.type = 'button';
     button.className = 'toastui-editor-toolbar-icons link';
     button.setAttribute('aria-label', 'Insert link');
-    button.addEventListener('click', () => openLinkDialog(editor));
+    button.addEventListener('click', () => openLinkDialog(editorLinkTarget(editor)));
     return { name: 'link', tooltip: 'Insert link', el: button };
 }
 
@@ -30,6 +34,25 @@ function relativeNoteLink(fromPath, toPath) {
     return [...from.slice(common).map(() => '..'), ...to.slice(common)].join('/');
 }
 
+// Inserts the link into a Toast UI editor
+function editorLinkTarget(targetEditor) {
+    return {
+        selectedText: targetEditor.getSelectedText() || '',
+        fromPath: currentPath,
+        showText: true,
+        insert(url, text) {
+            // Spaces and brackets end a Markdown link: use <...> in Markdown, %20 and the like in WYSIWYG
+            if (/[\s()]/.test(url) && !/^<.*>$/.test(url)) {
+                url = targetEditor.isMarkdownMode() && !/[<>]/.test(url)
+                    ? `<${url}>`
+                    : url.replace(/[\s()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+            }
+            targetEditor.exec('addLink', { linkUrl: url, linkText: text });
+        },
+        focus: () => targetEditor.focus(),
+    };
+}
+
 function renderLinkTree(nodes) {
     return '<ul>' + nodes.map(node => {
         if (node.type === 'file') {
@@ -38,7 +61,7 @@ function renderLinkTree(nodes) {
                     <span class="icon" aria-hidden="true">description</span>${todoEscape(name)}</button></li>`;
         }
         // Folders on the way to the open note start expanded
-        const open = currentPath.startsWith(node.path + '/') ? ' open' : '';
+        const open = (linkTarget?.fromPath || '').startsWith(node.path + '/') ? ' open' : '';
         return `<li><details${open}><summary class="link-tree-item">
                 <span class="icon folder-closed" aria-hidden="true">folder</span>
                 <span class="icon folder-open" aria-hidden="true">folder_open</span>${todoEscape(node.name)}</summary>
@@ -46,11 +69,12 @@ function renderLinkTree(nodes) {
     }).join('') + '</ul>';
 }
 
-async function openLinkDialog(targetEditor) {
-    linkEditor = targetEditor;
+async function openLinkDialog(target) {
+    linkTarget = target;
     linkUrlInput.value = '';
     // Like Toast UI's popup, selected text becomes the link text
-    linkTextInput.value = targetEditor.getSelectedText() || '';
+    linkTextInput.value = target.selectedText || '';
+    linkTextField.hidden = !target.showText;
     linkTextAuto = '';
     linkTree.innerHTML = '<p class="link-tree-hint">Loading notes…</p>';
     linkOverlay.classList.add('active');
@@ -66,31 +90,26 @@ async function openLinkDialog(targetEditor) {
 
 function closeLinkDialog() {
     linkOverlay.classList.remove('active');
-    linkEditor?.focus();
-    linkEditor = null;
+    linkTarget?.focus();
+    linkTarget = null;
 }
 
 function insertLink() {
-    let url = linkUrlInput.value.trim();
+    const url = linkUrlInput.value.trim();
     if (!url) {
         linkUrlInput.focus();
         return;
     }
-    const text = linkTextInput.value.trim() || url;
-    // Spaces and brackets end a Markdown link: use <...> in Markdown, %20 and the like in WYSIWYG
-    if (/[\s()]/.test(url) && !/^<.*>$/.test(url)) {
-        url = linkEditor.isMarkdownMode() && !/[<>]/.test(url)
-            ? `<${url}>`
-            : url.replace(/[\s()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
-    }
-    linkEditor.exec('addLink', { linkUrl: url, linkText: text });
+    linkTarget.insert(url, linkTextInput.value.trim() || url);
     closeLinkDialog();
 }
 
 function pickLinkNote(item) {
     linkTree.querySelectorAll('.link-tree-item.selected').forEach(el => el.classList.remove('selected'));
     item.classList.add('selected');
-    linkUrlInput.value = relativeNoteLink(currentPath, item.dataset.path);
+    linkUrlInput.value = linkTarget.fromPath == null
+        ? item.dataset.path
+        : relativeNoteLink(linkTarget.fromPath, item.dataset.path);
     // Use the note name as link text, unless the user typed (or selected) their own
     if (!linkTextInput.value.trim() || linkTextInput.value === linkTextAuto) {
         linkTextInput.value = linkTextAuto = item.dataset.name;
@@ -118,6 +137,7 @@ linkOverlay.addEventListener('click', e => {
 linkOverlay.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation(); // Keeps a dialog underneath (the To do item dialog) open
         closeLinkDialog();
     } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
         e.preventDefault();

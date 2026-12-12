@@ -5,7 +5,8 @@ Click "To do" at the top of the menu to open the To do page. It shows all your t
 - Lists are created, renamed and deleted under "To do lists" on the Settings page.
 - Select **Add item** at the bottom of a list to add an item. Type it in the dialog that opens and press Enter or select **Save**.
 - Tick an item's checkbox when it is done. NodePad notes the date, and done items are moved below the open ones, newest first.
-- Click an item's text to change it in the same dialog (Enter saves, Esc cancels), and use the cross that appears when you point at an item to delete it.
+- Click an item's text, or the pencil that appears when you point at an item, to change it in the same dialog (Enter saves, Esc cancels), and use the cross next to the pencil to delete it.
+- Write a note's path in an item, for example "Publish the library; see Projects/Libraries/MyLib.md", and the To do page shows it as a link named after the note. Click it to open the note. **Link to a note** in the item dialog puts the path of a note you pick at the cursor. Web addresses (https://…) become links too. The item text itself stays plain, so it reads the same in the list file and in Home Assistant. If the note is renamed or moved, the path shows as plain text until you change it.
 - Done items older than two weeks are hidden, but stay in the list. Tick "Show older done items" to see them again.
 - Click a list's title to collapse it to just the title and its number of open items, and click it again to expand it. The browser remembers which lists are collapsed.
 

@@ -1,7 +1,9 @@
 // To do page (#todo), opened from the To do entry at the top of the menu, and the To do lists card on the
 // Settings page. app.js shows the page and calls loadTodos() when it opens.
-// Loaded before app.js; uses its helpers (showModal, showToast) only when the user acts, after all scripts
-// have loaded, and activePage from shell.js.
+// Loaded before app.js; uses its helpers (showModal, showToast, pageHash) only when the user acts or a
+// load finishes, after all scripts have loaded, and activePage from shell.js.
+// Item text stays plain (it is also the item's name in Home Assistant): note paths such as
+// Projects/Ideas.md and web addresses in it are shown as links.
 
 const todoView = document.getElementById('todo-view');
 
@@ -40,13 +42,67 @@ function todoOldParam(prefix) {
     return todoShowOld ? `${prefix}includeOldDone=true` : '';
 }
 
+// ---------------------------------------------------------------------
+// Links in item text
+// ---------------------------------------------------------------------
+
+// Lower-case path -> path, for every note; reloaded with the lists so new and renamed notes are found
+let todoNotePaths = new Map();
+let todoLinkPattern = null;
+
+function collectNotePaths(nodes, out = []) {
+    for (const node of nodes || []) {
+        if (node.type === 'file') out.push(node.path);
+        else collectNotePaths(node.children, out);
+    }
+    return out;
+}
+
+async function loadTodoNotePaths() {
+    try {
+        const paths = collectNotePaths(await todoRequest('GET', '/api/pages/structure'));
+        todoNotePaths = new Map(paths.map(p => [p.toLowerCase(), p]));
+    } catch {
+        return; // Keep the paths we have; items show as plain text until the next load
+    }
+    // Longest paths first, so Folder/Sub note.md wins over a shorter note path ending inside it.
+    // A path may follow a slash-free start (so "see Projects/Ideas.md" matches) and ends at a non-word character.
+    const escaped = [...todoNotePaths.values()]
+        .sort((a, b) => b.length - a.length)
+        .map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const notes = escaped.length ? `(?<![\\w/])(${escaped.join('|')})(?![\\w/])|` : '';
+    todoLinkPattern = new RegExp(`${notes}(https?:\\/\\/[^\\s<>"]+[^\\s<>".,;:!?)\\]'])`, 'gi');
+}
+
+// Item text as HTML, with note paths and web addresses as links
+function todoTextHtml(text) {
+    if (!todoLinkPattern) return todoEscape(text);
+    let html = '';
+    let last = 0;
+    for (const match of text.matchAll(todoLinkPattern)) {
+        html += todoEscape(text.slice(last, match.index));
+        const [whole, notePath, url] = match;
+        if (url !== undefined) {
+            html += `<a href="${todoEscape(url)}" target="_blank" rel="noopener">${todoEscape(url)}</a>`;
+        } else {
+            const path = todoNotePaths.get(notePath.toLowerCase());
+            const name = path.split('/').pop().replace(/\.md$/i, '');
+            html += `<a href="${todoEscape(pageHash(path))}" title="${todoEscape(path)}">${todoEscape(name)}</a>`;
+        }
+        last = match.index + whole.length;
+    }
+    return html + todoEscape(text.slice(last));
+}
+
 async function loadTodos() {
+    const notes = loadTodoNotePaths();
     try {
         todoLists = await todoRequest('GET', `/api/todos${todoOldParam('?')}`);
     } catch (err) {
         showToast(`Could not load to do lists: ${err.message}`, 'error');
         todoLists = [];
     }
+    await notes;
     renderTodos();
 }
 
@@ -104,8 +160,10 @@ async function refreshTodoPage() {
         return;
     }
     let lists;
+    const notes = loadTodoNotePaths();
     try {
         lists = await todoRequest('GET', `/api/todos${todoOldParam('?')}`);
+        await notes;
     } catch {
         return; // The next change or reconnect tries again
     }
@@ -119,10 +177,17 @@ async function refreshTodoPage() {
     // Keeps the focus on a list's Add item or collapse button through the re-render
     const active = document.activeElement;
     const focusSelector = ['todo-add', 'todo-collapse'].find(c => active?.classList.contains(c));
+    // ...and the focus on an item's edit button, as long as the item is still there
+    const focusItem = active?.classList.contains('todo-edit') ? active.closest('.todo-item')?.dataset.index : null;
     const focusList = focusSelector ? active.closest('.todo-card')?.dataset.list : null;
 
     todoLists = lists;
-    renderTodos(focusList, focusSelector && `.${focusSelector}`);
+    if (focusItem != null) {
+        const list = active.closest('.todo-card').dataset.list;
+        renderTodos(list, `.todo-item[data-index="${focusItem}"] .todo-edit`);
+    } else {
+        renderTodos(focusList, focusSelector && `.${focusSelector}`);
+    }
 }
 
 function runPendingTodoRefresh() {
@@ -148,10 +213,13 @@ function renderTodoItem(item) {
         <li class="todo-item${item.done ? ' done' : ''}" data-index="${item.index}">
             <input type="checkbox" class="todo-check" ${item.done ? 'checked' : ''} aria-label="Done: ${todoEscape(item.text)}">
             <span class="todo-body">
-                <button class="todo-text" type="button" data-action="edit-item" title="Edit item">${todoEscape(item.text)}</button>
+                <span class="todo-text">${todoTextHtml(item.text)}</span>
                 ${item.done && item.doneDate ? `<span class="todo-date" title="Done ${todoEscape(item.doneDate)}">${todoDateLabel(item.doneDate)}</span>` : ''}
             </span>
-            <button class="icon-button todo-delete" type="button" data-action="delete-item" title="Delete item" aria-label="Delete item">
+            <button class="icon-button todo-action todo-edit" type="button" data-action="edit-item" title="Edit item" aria-label="Edit item">
+                <span class="icon">edit</span>
+            </button>
+            <button class="icon-button todo-action todo-delete" type="button" data-action="delete-item" title="Delete item" aria-label="Delete item">
                 <span class="icon">close</span>
             </button>
         </li>`;
@@ -208,7 +276,7 @@ function renderTodos(focusList, focusSelector = '.todo-add') {
         <header class="page-header todo-header">
             <div>
                 <h1>To do</h1>
-                <p>Click an item to change it.</p>
+                <p>Click an item's text to change it.</p>
             </div>
             <label class="check todo-toggle">
                 <input type="checkbox" id="todo-show-old" ${todoShowOld ? 'checked' : ''}>
@@ -327,6 +395,27 @@ const todoItemText = document.getElementById('todo-item-text');
 const todoItemSaveBtn = document.getElementById('todo-item-save-btn');
 const todoItemCancelBtn = document.getElementById('todo-item-cancel-btn');
 const todoItemCloseBtn = document.getElementById('todo-item-close-btn');
+const todoItemLinkBtn = document.getElementById('todo-item-link-btn');
+
+// For the Insert link dialog (links.js): puts a picked note's full path, or a typed address, at the cursor
+const todoLinkTarget = {
+    selectedText: '',
+    fromPath: null,
+    showText: false,
+    insert(url) {
+        const value = todoItemText.value;
+        const start = todoItemText.selectionStart;
+        const end = todoItemText.selectionEnd;
+        const before = value.slice(0, start);
+        const after = value.slice(end);
+        const insert = (before && !/\s$/.test(before) ? ' ' : '') + url + (after && !/^\s/.test(after) ? ' ' : '');
+        todoItemText.value = before + insert + after;
+        const cursor = before.length + insert.length;
+        todoItemText.setSelectionRange(cursor, cursor);
+    },
+    focus: () => todoItemText.focus(),
+};
+todoItemLinkBtn.addEventListener('click', () => openLinkDialog(todoLinkTarget));
 
 // An item is one line of the list file, so line breaks (typed or pasted) become spaces
 const todoOneLine = text => text.replace(/\s*[\r\n]+\s*/g, ' ').trim();
@@ -401,9 +490,11 @@ todoView.addEventListener('click', e => {
     }
     if (action === 'toggle-list') return toggleTodoCard(card);
     if (action === 'add-item') return addTodoItem(list);
-    if (action === 'edit-item') {
-        const textEl = e.target.closest('.todo-text');
-        return editTodoItem(list, textEl.closest('.todo-item').dataset.index, textEl.textContent);
+    // Clicking the text (but not a link in it) is a shortcut for the item's edit button
+    if (action === 'edit-item' || (e.target.closest('.todo-text') && !e.target.closest('a'))) {
+        const index = Number(e.target.closest('.todo-item').dataset.index);
+        const item = todoLists.find(l => l.name === list)?.items.find(i => i.index === index);
+        if (item) return editTodoItem(list, index, item.text);
     }
 });
 

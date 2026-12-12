@@ -300,34 +300,6 @@
 
 </div>
 
-<!-- Insert link dialog (editor toolbar) -->
-<div id="link-overlay" class="modal-overlay">
-    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="link-title">
-        <div class="modal-header">
-            <h2 id="link-title">Insert link</h2>
-            <button class="icon-button" type="button" id="link-close-btn" aria-label="Close" title="Close"><span class="icon">close</span></button>
-        </div>
-        <div class="modal-body form-stack">
-            <label class="field">
-                <span>URL</span>
-                <input type="text" id="link-url" placeholder="https://… or pick a note below">
-            </label>
-            <label class="field">
-                <span>Link text</span>
-                <input type="text" id="link-text">
-            </label>
-            <div class="field">
-                <span id="link-tree-label">Link to a note</span>
-                <div id="link-tree" class="link-tree" role="group" aria-labelledby="link-tree-label"></div>
-            </div>
-        </div>
-        <div class="modal-footer">
-            <button id="link-cancel-btn" class="button secondary" type="button">Cancel</button>
-            <button id="link-insert-btn" class="button" type="button">Insert</button>
-        </div>
-    </div>
-</div>
-
 <!-- Add or edit a to do item (js/todo.js) -->
 <div id="todo-item-overlay" class="modal-overlay">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="todo-item-title">
@@ -339,12 +311,43 @@
             <label class="field">
                 <span>Item text</span>
                 <textarea id="todo-item-text" rows="4"></textarea>
-                <small class="field-hint">Enter saves. An item is one line, so line breaks become spaces.</small>
+                <small class="field-hint">Enter saves. An item is one line, so line breaks become spaces. A note's path, such as Projects/Ideas.md, and web addresses show as links.</small>
             </label>
+            <div>
+                <button id="todo-item-link-btn" class="button secondary" type="button"><span class="icon">link</span>Link to a note</button>
+            </div>
         </div>
         <div class="modal-footer">
             <button id="todo-item-cancel-btn" class="button secondary" type="button">Cancel</button>
             <button id="todo-item-save-btn" class="button" type="button">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Insert link dialog (editor toolbar and to do item dialog); after the item dialog so it opens on top of it -->
+<div id="link-overlay" class="modal-overlay">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="link-title">
+        <div class="modal-header">
+            <h2 id="link-title">Insert link</h2>
+            <button class="icon-button" type="button" id="link-close-btn" aria-label="Close" title="Close"><span class="icon">close</span></button>
+        </div>
+        <div class="modal-body form-stack">
+            <label class="field">
+                <span>URL</span>
+                <input type="text" id="link-url" placeholder="https://… or pick a note below">
+            </label>
+            <label class="field" id="link-text-field">
+                <span>Link text</span>
+                <input type="text" id="link-text">
+            </label>
+            <div class="field">
+                <span id="link-tree-label">Link to a note</span>
+                <div id="link-tree" class="link-tree" role="group" aria-labelledby="link-tree-label"></div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="link-cancel-btn" class="button secondary" type="button">Cancel</button>
+            <button id="link-insert-btn" class="button" type="button">Insert</button>
         </div>
     </div>
 </div>
